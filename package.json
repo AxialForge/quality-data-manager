@@ -1,0 +1,57 @@
+{
+  "name": "quality-data-manager",
+  "version": "1.2.0",
+  "description": "Offline desktop app that consolidates weekly quality part-pull files into a validated, per-year store with a review queue.",
+  "main": "src/main/main.js",
+  "author": "AxialForge",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/pipeline.test.js && node test/import.test.js && node test/reject-button.test.js && node test/acceptance.test.js",
+    "dist": "electron-builder --win nsis",
+    "postinstall": "electron-builder install-app-deps"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.0.1",
+    "electron-updater": "^6.3.9",
+    "exceljs": "^4.4.0"
+  },
+  "devDependencies": {
+    "electron": "^42.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.axialforge.qualitydatamanager",
+    "productName": "Quality Data Manager",
+    "artifactName": "quality-data-manager-${version}.${ext}",
+    "files": [
+      "src/**/*",
+      "config/**/*",
+      "package.json",
+      "node_modules/**/*"
+    ],
+    "asarUnpack": [
+      "node_modules/better-sqlite3/**"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "AxialForge",
+        "repo": "quality-data-manager"
+      }
+    ]
+  }
+}

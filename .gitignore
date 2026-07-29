@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.db
+*.db-wal
+*.db-shm
+settings.json
+SESSION_SUMMARY_2026-07-29.md

@@ -1,0 +1,30 @@
+{
+  "_comment": "Default validation + parsing rules, tuned against a full year of real files (11,513 rows via scripts/audit-data.js). Forge orders allow an optional FO prefix; part numbers allow dddd-dd, dd-dddd-dd, ddddd-dd and dot separators. Every value is overridable from the Settings tab; nothing is hard-coded in the pipeline.",
+  "activeYear": 2026,
+  "theme": "grey",
+  "sourceSheetName": "QC Form",
+  "columns": ["Date", "Time", "Shift", "Forge Order", "Press Line", "Part Number", "Heat Code", "Initials", "Notes"],
+  "required": ["Date", "Time", "Shift", "Forge Order", "Press Line", "Part Number"],
+  "domains": {
+    "shift": [1, 2, 3],
+    "pressLine": [1, 3, 4, 5, 7, 9, 11]
+  },
+  "patterns": {
+    "partNumber": "^\\d{2}-\\d{3,4}-\\d{2}$|^\\d{3,5}[-.]\\d{2}$",
+    "heatCode": "^[A-Za-z]{3,4}$",
+    "forgeOrder": "^(?:FO)?\\d{5,9}$",
+    "initials": "^[A-Za-z]{2,4}$"
+  },
+  "dateSanity": {
+    "minYearOffset": -1,
+    "maxYearOffset": 1
+  },
+  "behavior": {
+    "quarantineOn": ["reject", "ambiguous", "duplicate"],
+    "autoCommitCleanBatch": true,
+    "useFilenameAsDateTimeFallback": true,
+    "journalMode": "auto",
+    "autoAllow": { "duplicate": false, "ambiguous": false },
+    "dedupKeyFields": ["Date", "Time", "Forge Order", "Part Number", "Press Line"]
+  }
+}

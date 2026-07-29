@@ -1,0 +1,82 @@
+name: Build & Release
+
+# Tag a version to cut a release:  git tag v1.2.0 && git push origin v1.2.0
+# CI builds the Windows installer and publishes it (installer + latest.yml +
+# blockmap) as a GitHub Release ON THIS repo, which is where electron-updater
+# looks. Because this repo is public, the updater downloads release assets
+# anonymously — so no separate feed repo and no PAT are needed: the built-in
+# GITHUB_TOKEN can write releases to its own repo (the `permissions` block below
+# grants it). This replaced the old two-repo setup (private source + public
+# quality-data-manager-releases feed), which needed a RELEASES_TOKEN PAT.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch: {}   # allow a manual dry-run build (no publish)
+
+permissions:
+  contents: write   # let GITHUB_TOKEN create the Release on this repo
+
+jobs:
+  build:
+    # Pinned to windows-2022 (not windows-latest): the newer runner image ships a
+    # VS layout that better-sqlite3's bundled node-gyp 9.4.1 can't detect
+    # ("Could not find any Visual Studio installation"). 2022 has VS 2022 it finds.
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'   # Node 22 is MSVC-built (clang=0), so its own addon build never asks for ClangCL
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'   # 3.12+ removed distutils, which node-gyp 9.x still imports
+      - name: Ensure distutils is available
+        run: python -m pip install setuptools
+
+      - name: Install deps (no native build yet)
+        run: npm ci --ignore-scripts
+
+      # Electron 42 is clang-built, so its headers request the ClangCL MSBuild
+      # toolset. Pre-fetch and pin them to the standard v143 toolset so the build
+      # never depends on the ClangCL component being present on the runner.
+      - name: Pin Electron native toolset to v143
+        shell: pwsh
+        run: |
+          $ver = node -p "require('electron/package.json').version"
+          npx node-gyp install --devdir="$env:USERPROFILE\.electron-gyp" --target=$ver --dist-url=https://electronjs.org/headers
+          Get-ChildItem "$env:USERPROFILE\.electron-gyp" -Recurse -Filter common.gypi -ErrorAction SilentlyContinue |
+            ForEach-Object {
+              (Get-Content $_.FullName -Raw) -replace "'msbuild_toolset': 'ClangCL'", "'msbuild_toolset': 'v143'" |
+                Set-Content $_.FullName
+            }
+
+      - name: Rebuild native modules for Electron
+        run: npx electron-builder install-app-deps
+
+      - name: Test
+        run: npm test
+
+      - name: Build installer (publish on tags to this repo's Releases)
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like 'refs/tags/*') {
+            npx electron-builder --win nsis --publish always   # tag → publish the Release
+          } else {
+            npx electron-builder --win nsis --publish never    # manual/branch build: no publish
+          }
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # built-in; can write Releases to this repo
+
+      - name: Upload installer artifact
+        if: ${{ always() }}   # still grab the installer even if publish failed above
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: |
+            dist/*.exe
+            dist/latest.yml
+            dist/*.blockmap
+          if-no-files-found: warn

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en" data-theme="grey">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline';" />
+  <title>Quality Data Manager</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="titlebar">
+    <div class="brand"><span class="dot"></span> Quality Data Manager</div>
+    <nav class="tabs">
+      <button class="tab active" data-tab="import">Import</button>
+      <button class="tab" data-tab="review">Review <span id="reviewBadge" class="badge hidden">0</span></button>
+      <button class="tab" data-tab="data">Data</button>
+      <button class="tab" data-tab="settings">Settings</button>
+    </nav>
+    <div class="spacer"></div>
+    <div class="themebar" id="themebar" title="Theme">
+      <button data-theme-set="light">Light</button>
+      <button data-theme-set="grey">Grey</button>
+      <button data-theme-set="black">Black</button>
+    </div>
+  </header>
+
+  <!-- Store integrity banner (shown only when the launch check finds a problem) -->
+  <div id="integrityBanner" class="integrity-banner hidden"></div>
+
+  <main>
+    <!-- IMPORT -->
+    <section id="import" class="panel active">
+      <div id="dropzone" class="dropzone">
+        <div class="dz-inner">
+          <div class="dz-icon">⬇</div>
+          <h2>Drop QC files or folders here</h2>
+          <p>.xlsx / .xlsm — drop a whole month or week folder and it's searched recursively</p>
+          <div class="dz-buttons">
+            <button id="browseBtn" class="ghost">Choose files…</button>
+            <button id="browseFolderBtn" class="ghost">Choose folder…</button>
+          </div>
+          <input id="fileInput" type="file" multiple accept=".xlsx,.xlsm" hidden />
+        </div>
+      </div>
+      <div id="importProgress" class="import-progress hidden">
+        <div class="ip-head"><span id="ipLabel">Importing…</span><span id="ipCount" class="muted"></span></div>
+        <div class="ip-track"><div id="ipBar" class="ip-bar"></div></div>
+        <div id="ipFile" class="muted ip-file"></div>
+      </div>
+      <div id="importResult" class="result hidden"></div>
+    </section>
+
+    <!-- REVIEW -->
+    <section id="review" class="panel">
+      <div class="panel-head">
+        <h2>Review queue</h2>
+        <p class="muted">Invalid, ambiguous, or duplicate rows. Fix inline, then approve — nothing enters the store until you do.</p>
+      </div>
+      <div id="heldBanner" class="held-banner hidden"></div>
+      <div id="reviewControls" class="review-controls hidden">
+        <input id="reviewFilter" type="search" placeholder="Filter the queue…" />
+        <label class="rc-field">Show
+          <select id="reviewIssueFilter">
+            <option value="">All issues</option>
+            <option value="reject">Invalid</option>
+            <option value="ambiguous">Ambiguous</option>
+            <option value="duplicate">Duplicate</option>
+            <option value="warn">Warnings</option>
+          </select>
+        </label>
+        <label class="rc-field">Sort by
+          <select id="reviewSort">
+            <option value="issue">Issue type</option>
+            <option value="date">Date</option>
+            <option value="time">Time</option>
+            <option value="part_number">Part Number</option>
+            <option value="forge_order">Forge Order</option>
+            <option value="press_line">Press Line</option>
+            <option value="heat_code">Heat Code</option>
+            <option value="source_file">Source file</option>
+            <option value="id">Import order</option>
+          </select>
+        </label>
+        <button id="reviewSortDir" class="ghost">↑ Asc</button>
+        <span id="reviewShown" class="muted"></span>
+      </div>
+      <div id="reviewEmpty" class="empty">Nothing waiting for review. 🎉</div>
+      <div id="reviewList" class="review-list hidden"></div>
+      <div id="rejectedWrap" class="rejected-wrap hidden">
+        <button id="rejectedToggle" class="ghost">Show rejected</button>
+        <div id="rejectedBox" class="rejected-box hidden"></div>
+      </div>
+    </section>
+
+    <!-- DATA -->
+    <section id="data" class="panel">
+      <div class="panel-head"><h2>Consolidated data</h2></div>
+      <div class="stats" id="stats"></div>
+
+      <div class="browse-box">
+        <div class="browse-head">
+          <div class="browse-title">Browse the store</div>
+          <div class="browse-controls">
+            <input id="dataSearch" type="search" placeholder="Search part #, forge order, initials, notes…" />
+            <button id="dataSearchClear" class="ghost">Clear</button>
+          </div>
+        </div>
+        <div id="dataCount" class="muted browse-count"></div>
+        <div class="table-wrap browse-table-wrap">
+          <table id="dataTable" class="hidden">
+            <thead><tr>
+              <th>Date</th><th>Time</th><th>Shift</th><th>Forge</th><th>Press</th>
+              <th>Part</th><th>Heat</th><th>Init</th><th>Notes</th><th>Review</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+          <div id="dataEmpty" class="empty hidden">No committed rows match.</div>
+        </div>
+      </div>
+
+      <div class="export-box">
+        <div class="export-head">Export for a report</div>
+        <div class="export-grid">
+          <label class="fld">Range
+            <select id="rangeSelect">
+              <option value="lastWeek">Last week (Mon–Sun)</option>
+              <option value="thisWeek">This week (Mon–Sun)</option>
+              <option value="lastMonth">Last month</option>
+              <option value="thisMonth">This month</option>
+              <option value="ytd">Year to date</option>
+              <option value="thisYear">This year</option>
+              <option value="custom">Custom range…</option>
+              <option value="all">All time</option>
+            </select>
+          </label>
+          <label class="fld" id="fromWrap" hidden>From
+            <input type="date" id="fromDate" />
+          </label>
+          <label class="fld" id="toWrap" hidden>To
+            <input type="date" id="toDate" />
+          </label>
+        </div>
+        <div class="export-row">
+          <span id="rangeInfo" class="muted"></span>
+        </div>
+        <div class="export-row">
+          <label class="chk"><input type="checkbox" id="fmtXlsx" checked /> .xlsx</label>
+          <label class="chk"><input type="checkbox" id="fmtCsv" checked /> .csv</label>
+          <label class="chk" title="Auto-allowed duplicate rows are tagged in the store; untick to leave them out of this export."><input type="checkbox" id="fmtIncludeAllowed" checked /> Include allowed duplicates</label>
+          <button id="exportBtn" class="primary">Export…</button>
+          <span id="exportMsg" class="muted"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="settings" class="panel">
+      <div class="panel-head"><h2>Settings</h2></div>
+
+      <div class="set-card health-card">
+        <div class="health-main">
+          <div class="set-card-title">Store health</div>
+          <div id="healthStatus" class="health-status muted">Checking…</div>
+        </div>
+        <button id="runIntegrity" class="ghost">Run integrity check</button>
+      </div>
+
+      <div class="settings-grid" id="settingsForm"></div>
+      <div class="settings-actions">
+        <button id="saveSettings" class="primary">Save</button>
+        <button id="resetSettings" class="ghost">Reset to defaults</button>
+        <button id="checkUpdate" class="ghost">Check for updates</button>
+        <span id="settingsMsg" class="muted"></span>
+      </div>
+
+      <div class="danger-zone">
+        <h3>Danger zone — clear database</h3>
+        <p class="muted">Permanently deletes every imported, held, and quarantined row (and file/batch history) from this store. Files you already exported to xlsx/csv are not affected. This cannot be undone — a deliberate 3-step confirmation is required.</p>
+        <div class="clear-flow">
+          <button id="clearStep1" class="danger-btn">Step 1 — Clear database…</button>
+          <div id="clearStep2" class="hidden clear-line">
+            <label>Step 2 — type <b>CLEAR</b> to confirm: <input id="clearConfirm" placeholder="CLEAR" autocomplete="off" spellcheck="false" /></label>
+          </div>
+          <div id="clearStep3wrap" class="hidden clear-line">
+            <button id="clearStep3" class="danger-btn" disabled>Step 3 — Permanently delete all rows</button>
+            <button id="clearCancel" class="ghost">Cancel</button>
+          </div>
+          <span id="clearMsg" class="muted"></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
