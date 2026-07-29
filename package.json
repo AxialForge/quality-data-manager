@@ -50,7 +50,8 @@
       {
         "provider": "github",
         "owner": "AxialForge",
-        "repo": "quality-data-manager"
+        "repo": "quality-data-manager",
+        "releaseType": "release"
       }
     ]
   }
