@@ -1,6 +1,6 @@
 {
   "name": "quality-data-manager",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Offline desktop app that consolidates weekly quality part-pull files into a validated, per-year store with a review queue.",
   "main": "src/main/main.js",
   "author": "AxialForge",
