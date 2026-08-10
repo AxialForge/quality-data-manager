@@ -7,7 +7,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "test": "node test/pipeline.test.js && node test/import.test.js && node test/reject-button.test.js && node test/acceptance.test.js",
+    "test": "node test/pipeline.test.js && node test/import.test.js && node test/reject-button.test.js && node test/acceptance.test.js && node test/data-tab.test.js",
     "dist": "electron-builder --win nsis",
     "postinstall": "electron-builder install-app-deps"
   },

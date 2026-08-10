@@ -13,6 +13,8 @@
       <button class="tab active" data-tab="import">Import</button>
       <button class="tab" data-tab="review">Review <span id="reviewBadge" class="badge hidden">0</span></button>
       <button class="tab" data-tab="data">Data</button>
+      <button class="tab" data-tab="export">Export</button>
+      <button class="tab" data-tab="about">About</button>
       <button class="tab" data-tab="settings">Settings</button>
     </nav>
     <div class="spacer"></div>
@@ -86,14 +88,20 @@
       <div id="reviewEmpty" class="empty">Nothing waiting for review. 🎉</div>
       <div id="reviewList" class="review-list hidden"></div>
       <div id="rejectedWrap" class="rejected-wrap hidden">
-        <button id="rejectedToggle" class="ghost">Show rejected</button>
+        <div class="rejected-head">
+          <button id="rejectedToggle" class="ghost">Show rejected</button>
+          <button id="purgeAllRejected" class="ghost hidden">Purge all…</button>
+        </div>
         <div id="rejectedBox" class="rejected-box hidden"></div>
       </div>
     </section>
 
     <!-- DATA -->
     <section id="data" class="panel">
-      <div class="panel-head"><h2>Consolidated data</h2></div>
+      <div class="panel-head">
+        <h2>Consolidated data</h2>
+        <p class="muted">Browse the whole store, spot duplicate or flagged rows, and cull bad data. Scroll to load more — the store loads a page at a time.</p>
+      </div>
       <div class="stats" id="stats"></div>
 
       <div class="browse-box">
@@ -101,21 +109,49 @@
           <div class="browse-title">Browse the store</div>
           <div class="browse-controls">
             <input id="dataSearch" type="search" placeholder="Search part #, forge order, initials, notes…" />
+            <label class="chk" title="Show only rows that are duplicates, auto-allowed, or carried validation issues."><input type="checkbox" id="issuesOnly" /> Issues only</label>
             <button id="dataSearchClear" class="ghost">Clear</button>
           </div>
         </div>
+
+        <!-- Selection / cull toolbar (shown once rows are selected) -->
+        <div id="cullBar" class="cull-bar hidden">
+          <span id="cullCount" class="cull-count"></span>
+          <button id="cullSelectAll" class="ghost">Select all matching</button>
+          <button id="cullClear" class="ghost">Clear selection</button>
+          <span class="spacer"></span>
+          <button id="cullBtn" class="danger-btn">Cull selected…</button>
+          <span id="cullMsg" class="muted"></span>
+        </div>
+
+        <div class="browse-legend muted">
+          <span class="lg lg-dup">Duplicate</span>
+          <span class="lg lg-issue">Flagged / allowed</span>
+        </div>
+
         <div id="dataCount" class="muted browse-count"></div>
-        <div class="table-wrap browse-table-wrap">
+        <div class="table-wrap browse-table-wrap" id="browseScroll">
           <table id="dataTable" class="hidden">
             <thead><tr>
+              <th class="chk-col"><input type="checkbox" id="selectAllHeader" title="Select all loaded rows" /></th>
               <th>Date</th><th>Time</th><th>Shift</th><th>Forge</th><th>Press</th>
               <th>Part</th><th>Heat</th><th>Init</th><th>Notes</th><th>Review</th>
             </tr></thead>
             <tbody></tbody>
           </table>
+          <div id="dataLoading" class="browse-loading muted hidden">Loading more…</div>
           <div id="dataEmpty" class="empty hidden">No committed rows match.</div>
         </div>
       </div>
+    </section>
+
+    <!-- EXPORT -->
+    <section id="export" class="panel">
+      <div class="panel-head">
+        <h2>Export a report</h2>
+        <p class="muted">Write committed rows for a date range out to .xlsx / .csv. SQLite stays the source of truth; these files are exports.</p>
+      </div>
+      <div class="stats" id="exportStats"></div>
 
       <div class="export-box">
         <div class="export-head">Export for a report</div>
@@ -149,6 +185,26 @@
           <button id="exportBtn" class="primary">Export…</button>
           <span id="exportMsg" class="muted"></span>
         </div>
+      </div>
+    </section>
+
+    <!-- ABOUT -->
+    <section id="about" class="panel">
+      <div class="panel-head"><h2>About</h2></div>
+      <div class="about-card">
+        <div class="about-brand"><span class="dot"></span><span class="about-name">Quality Data Manager</span></div>
+        <div id="aboutVersion" class="about-version muted">Version —</div>
+        <p class="about-desc">Offline desktop app that consolidates the weekly Quality Part Pull files into a validated, per-year SQLite store with a human review queue. It replaces the old Viking Forge VBA macro.</p>
+        <ul class="about-points">
+          <li><b>Fully offline.</b> The only network call is an update check, and only when you ask for it.</li>
+          <li><b>SQLite is the source of truth.</b> The .xlsx / .csv files on the Export tab are outputs, never the store.</li>
+          <li><b>Nothing enters silently.</b> Rejected, ambiguous, and duplicate rows wait in Review until a person approves them.</li>
+        </ul>
+        <div class="about-actions">
+          <button id="aboutCheckUpdate" class="ghost">Check for updates</button>
+          <span id="aboutUpdateMsg" class="muted"></span>
+        </div>
+        <div class="about-foot muted">© AxialForge · Quality Data Manager</div>
       </div>
     </section>
 

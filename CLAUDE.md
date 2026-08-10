@@ -51,7 +51,7 @@ Renderer talks to main only through the `window.qc.*` contextBridge API.
 | `src/main/pipeline/dedup.js` | file SHA-256 + row key + duplicate detection |
 | `src/main/pipeline/importBatch.js` | orchestrates a drop → classified/staged rows (no DB) |
 | `src/main/pipeline/exportYear.js` | committed rows → `QC_Pull_<year>.xlsx` / `.csv` |
-| `src/renderer/` | `index.html` + `styles.css` + `renderer.js` (Import/Review/Data/Settings) |
+| `src/renderer/` | `index.html` + `styles.css` + `renderer.js` (Import/Review/Data/Export/About/Settings) |
 | `config/defaultRules.json` | seeded validation config, editable in Settings |
 | `test/pipeline.test.js` | 40-case battery (parse/validate/dedup) |
 
@@ -68,6 +68,18 @@ whether a row commits or quarantines.
 
 The 9-column `QC Form` schema (sheet columns A–I):
 `Date, Time, Shift, Forge Order, Press Line, Part Number, Heat Code, Initials, Notes`.
+
+**Data tab (browse/cull) vs Export tab.** The **Data** tab browses the whole
+committed store — it pages on scroll (`listCommitted` `limit`/`offset`, no fixed
+cap) and its duplicate/issue flagging is computed in **SQLite over the entire
+store** (`_committedQuery` builds a `dupkeys` CTE from `behavior.dedupKeyFields`),
+so duplicates are caught even when they're pages apart — do **not** revert to the
+old renderer-side "duplicates among on-screen rows only" check. Culling is
+**two-stage and recoverable**: `cullRows` moves selected committed rows to
+`rejected` (restorable / purgeable from Review), and only `deleteRows`
+(`data:purge`, the rejected-list "Delete" / "Purge all") removes them for good —
+keep those distinct. The **Export** tab is date-range report output only; SQLite
+stays the source of truth.
 
 ## Releases & auto-update
 
