@@ -241,13 +241,35 @@ class Store {
     }
   }
 
-  /**
-   * Browse committed rows for the Data tab. Optional case-insensitive `search`
-   * matches any text column; optional `from`/`to` bound the date (TEXT
-   * 'YYYY-MM-DD', so lexical compare is chronological). Returns a capped page of
-   * rows plus the full `total` so the UI can say "showing 500 of N".
-   */
-  listCommitted({ search = '', from = null, to = null, limit = 500, offset = 0 } = {}) {
+  // Columns a duplicate key may be built from. A whitelist because the field
+  // list originates from user settings — this keeps it out of SQL injection
+  // territory even though the values are interpolated into the query text.
+  static get DEDUP_COLS() {
+    return ['date', 'time', 'shift', 'forge_order', 'press_line', 'part_number', 'heat_code', 'initials', 'notes'];
+  }
+
+  // Build the SQL expression that yields a row's duplicate key from the given
+  // columns (lower/trimmed, joined by an unlikely separator). Falls back to the
+  // default dedup set when nothing valid is supplied. Mirrors the renderer's
+  // keyOf(); computed in SQLite so duplicate detection spans the WHOLE store,
+  // not just the rows currently on screen.
+  _dedupKeyExpr(fields) {
+    const cols = (Array.isArray(fields) ? fields : []).filter((c) => Store.DEDUP_COLS.includes(c));
+    const use = cols.length ? cols : ['date', 'time', 'forge_order', 'part_number', 'press_line'];
+    return use.map((c) => `lower(trim(coalesce(${c},'')))`).join(` || char(31) || `);
+  }
+
+  // Shared WHERE/CTE builder for the committed-row browse. Returns the dupkeys
+  // CTE, the per-row `is_dup` boolean expression, the WHERE clause and its
+  // params. `issuesOnly` narrows to rows worth attention: a duplicate of another
+  // committed row, an auto-allowed row, or a row that carried validation issues.
+  _committedQuery({ search = '', from = null, to = null, issuesOnly = false, dedupFields = null } = {}) {
+    const keyExpr = this._dedupKeyExpr(dedupFields);
+    const dupCte = `WITH dupkeys AS (SELECT ${keyExpr} AS dkey FROM rows WHERE status='committed' GROUP BY dkey HAVING COUNT(*) > 1)`;
+    const isDupExpr = `((${keyExpr}) IN (SELECT dkey FROM dupkeys))`;
+    const hasIssuesExpr = `(issues_json IS NOT NULL AND issues_json <> '' AND issues_json <> '[]')`;
+    const allowedExpr = `(review_note LIKE 'allowed:%')`;
+
     const where = [`status='committed'`];
     const params = {};
     if (from) { where.push(`date >= @from`); params.from = from; }
@@ -259,13 +281,59 @@ class Store {
         OR press_line LIKE @q OR part_number LIKE @q OR heat_code LIKE @q
         OR initials LIKE @q OR notes LIKE @q OR review_note LIKE @q)`);
     }
-    const clause = where.join(' AND ');
-    const total = this.db.prepare(`SELECT COUNT(*) n FROM rows WHERE ${clause}`).get(params).n;
+    if (issuesOnly) where.push(`(${isDupExpr} OR ${hasIssuesExpr} OR ${allowedExpr})`);
+    return { dupCte, isDupExpr, clause: where.join(' AND '), params };
+  }
+
+  /**
+   * Browse committed rows for the Data tab. Optional case-insensitive `search`
+   * matches any text column; optional `from`/`to` bound the date. `issuesOnly`
+   * restricts to duplicate/auto-allowed/flagged rows. Each row carries an
+   * `is_dup` flag (computed over the whole store) so the UI can highlight
+   * duplicated data even while paging. Returns a `limit`/`offset` page plus the
+   * full `total`, so the Data tab can page through the ENTIRE store on scroll
+   * rather than stopping at a fixed cap.
+   */
+  listCommitted({ search = '', from = null, to = null, limit = 200, offset = 0, issuesOnly = false, dedupFields = null } = {}) {
+    const { dupCte, isDupExpr, clause, params } = this._committedQuery({ search, from, to, issuesOnly, dedupFields });
+    const total = this.db.prepare(`${dupCte} SELECT COUNT(*) n FROM rows WHERE ${clause}`).get(params).n;
     const rows = this.db.prepare(
-      `SELECT id,date,time,shift,forge_order,press_line,part_number,heat_code,initials,notes,review_note
-       FROM rows WHERE ${clause} ORDER BY date DESC, time DESC LIMIT @limit OFFSET @offset`
+      `${dupCte}
+       SELECT id,date,time,shift,forge_order,press_line,part_number,heat_code,initials,notes,review_note,issues_json,
+         ${isDupExpr} AS is_dup
+       FROM rows WHERE ${clause} ORDER BY date DESC, time DESC, id DESC LIMIT @limit OFFSET @offset`
     ).all({ ...params, limit, offset });
     return { rows, total, limit, offset };
+  }
+
+  /**
+   * Every committed row id matching the same filter as listCommitted (no paging).
+   * Backs the Data tab's "select all matching" so a cull can target every issue
+   * row, not just the ones scrolled into view.
+   */
+  committedIds({ search = '', from = null, to = null, issuesOnly = false, dedupFields = null } = {}) {
+    const { dupCte, clause, params } = this._committedQuery({ search, from, to, issuesOnly, dedupFields });
+    return this.db.prepare(
+      `${dupCte} SELECT id FROM rows WHERE ${clause} ORDER BY date DESC, time DESC, id DESC`
+    ).all(params).map((r) => r.id);
+  }
+
+  /**
+   * Permanently delete rows by id (the Data tab's "cull selected"). Unlike
+   * reject (which keeps a restorable copy), this removes the rows outright, so
+   * the UI guards it behind an explicit confirmation. Returns the count removed.
+   */
+  deleteRows(ids) {
+    const clean = (Array.isArray(ids) ? ids : []).map(Number).filter((n) => Number.isInteger(n));
+    if (!clean.length) return 0;
+    const stmt = this.db.prepare(`DELETE FROM rows WHERE id=?`);
+    const removed = this.db.transaction((list) => {
+      let n = 0;
+      for (const id of list) n += stmt.run(id).changes;
+      return n;
+    })(clean);
+    try { this.db.pragma('wal_checkpoint(TRUNCATE)'); } catch { /* non-WAL store */ }
+    return removed;
   }
 
   /**

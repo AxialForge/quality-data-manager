@@ -251,3 +251,41 @@ select { background: var(--panel-2); color: var(--text); border: 1px solid var(-
 .rev-field.dup-field input { border-color: var(--dup); box-shadow: inset 0 0 0 1px var(--dup); }
 .dup-row { background: color-mix(in srgb, var(--dup) 12%, transparent); }
 .dup-cell { color: var(--dup); font-weight: 600; }
+
+/* ══ Data tab: issue highlighting, selection + cull, infinite scroll ══════ */
+
+/* Rows that carried validation issues or were auto-allowed (not duplicates) */
+.issue-row { background: color-mix(in srgb, var(--warn) 10%, transparent); }
+
+/* Checkbox column (select-all header + per-row) */
+th.chk-col, td.chk-col { width: 30px; text-align: center; padding-left: 6px; padding-right: 6px; }
+.row-check, #selectAllHeader { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; margin: 0; }
+
+/* Selection / cull toolbar */
+.cull-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  background: color-mix(in srgb, var(--err) 8%, var(--panel)); border: 1px solid var(--err);
+  border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; }
+.cull-count { font-weight: 600; font-size: 13px; }
+.cull-bar .spacer { margin-left: auto; }
+.cull-bar .danger-btn { padding: 6px 13px; font-size: 13px; }
+
+/* Legend for the highlight colours */
+.browse-legend { display: flex; gap: 14px; align-items: center; margin-bottom: 8px; }
+.browse-legend .lg { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.browse-legend .lg::before { content: ""; width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.browse-legend .lg-dup::before   { background: color-mix(in srgb, var(--dup) 45%, transparent); box-shadow: inset 0 0 0 1px var(--dup); }
+.browse-legend .lg-issue::before { background: color-mix(in srgb, var(--warn) 40%, transparent); box-shadow: inset 0 0 0 1px var(--warn); }
+
+.browse-loading { padding: 10px; text-align: center; font-size: 12.5px; }
+
+/* ══ About tab ═══════════════════════════════════════════════════════════ */
+.about-card { max-width: 620px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 22px 24px; }
+.about-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: .02em; }
+.about-name { font-size: 18px; }
+.about-version { margin: 6px 0 14px; font-size: 13px; }
+.about-desc { line-height: 1.55; margin: 0 0 14px; }
+.about-points { margin: 0 0 18px; padding-left: 18px; line-height: 1.7; font-size: 13px; }
+.about-points b { color: var(--text); }
+.about-actions { display: flex; align-items: center; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.about-foot { margin-top: 16px; font-size: 12px; }

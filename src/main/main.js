@@ -157,8 +157,31 @@ ipcMain.handle('data:years', () => store.years());
 ipcMain.handle('data:stats', () => store.stats());
 ipcMain.handle('data:clear', () => store.clearAll());
 
-// Searchable browse of committed rows (Data tab).
-ipcMain.handle('data:list', (_e, query) => store.listCommitted(query || {}));
+// The dedup key is configured in Settings by display name ("Part Number"); the
+// store works in column names ("part_number"). Map settings → columns so the
+// Data tab's duplicate detection matches what Review/importBatch consider a
+// duplicate. Unknown names are snake-cased as a best effort.
+const DEDUP_DISPLAY_TO_COL = {
+  'date': 'date', 'time': 'time', 'shift': 'shift', 'forge order': 'forge_order',
+  'press line': 'press_line', 'part number': 'part_number', 'heat code': 'heat_code',
+  'initials': 'initials', 'notes': 'notes'
+};
+function dedupColsFromSettings() {
+  const f = settings.rules().behavior?.dedupKeyFields;
+  const list = Array.isArray(f) && f.length ? f : ['Date', 'Time', 'Forge Order', 'Part Number', 'Press Line'];
+  return list.map((n) => DEDUP_DISPLAY_TO_COL[String(n).trim().toLowerCase()] || String(n).trim().toLowerCase().replace(/\s+/g, '_'));
+}
+
+// Searchable, issue-aware browse of committed rows (Data tab). Duplicate
+// detection uses the same key fields as import/Review.
+ipcMain.handle('data:list', (_e, query) => store.listCommitted({ ...(query || {}), dedupFields: dedupColsFromSettings() }));
+// All committed row ids matching a filter — backs "select all matching" for culling.
+ipcMain.handle('data:ids', (_e, query) => store.committedIds({ ...(query || {}), dedupFields: dedupColsFromSettings() }));
+// Permanently delete the selected committed rows (Data tab "cull").
+ipcMain.handle('data:deleteRows', (_e, ids) => store.deleteRows(ids));
+
+// App identity for the About tab (offline — just the packaged version/name).
+ipcMain.handle('app:info', () => ({ name: app.getName(), version: app.getVersion() }));
 
 // Integrity: return the launch-time result, or re-run on demand (Settings button).
 ipcMain.handle('integrity:get', () => integrity);

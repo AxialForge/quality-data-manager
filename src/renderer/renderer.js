@@ -27,6 +27,8 @@ $$('.tab').forEach((t) => t.addEventListener('click', () => {
   $('#' + t.dataset.tab).classList.add('active');
   if (t.dataset.tab === 'review') loadReview();
   if (t.dataset.tab === 'data') loadData();
+  if (t.dataset.tab === 'export') loadExport();
+  if (t.dataset.tab === 'about') loadAbout();
   if (t.dataset.tab === 'settings') loadSettings();
 }));
 
@@ -282,52 +284,180 @@ async function loadRejected() {
   return rej.length;
 }
 
-// ---- data + export (date-range aware) ----
+// ---- data tab: browse the whole store, flag issues, cull bad rows ----
+// Rows load a page at a time on scroll (no fixed cap), duplicate/flag detection
+// runs in SQLite over the WHOLE store, and selected rows can be permanently
+// culled. Columns rendered per row, in table order after the checkbox cell.
+const DATA_COLS = ['date', 'time', 'shift', 'forge_order', 'press_line', 'part_number', 'heat_code', 'initials', 'notes'];
+const PAGE = 200;
+const dataState = { offset: 0, total: 0, loading: false, done: false, issuesOnly: false, search: '', selected: new Set() };
+let browseTimer = null;
+
 async function loadData() {
   const st = await window.qc.data.stats();
   $('#stats').innerHTML = `
     <div class="stat ok"><b>${st.committed}</b>committed rows</div>
     <div class="stat q"><b>${st.quarantined}</b>in review</div>
     <div class="stat"><b>${st.files}</b>files imported</div>`;
-  loadBrowse();
+  resetBrowse();
+}
+
+// Reset paging + selection and load the first page. Called on tab open and on
+// any filter change (search / issues-only).
+function resetBrowse() {
+  dataState.offset = 0; dataState.total = 0; dataState.done = false; dataState.loading = false;
+  dataState.selected.clear();
+  dataState.search = $('#dataSearch').value;
+  dataState.issuesOnly = $('#issuesOnly').checked;
+  $('#dataTable tbody').innerHTML = '';
+  $('#selectAllHeader').checked = false;
+  updateCullBar();
+  loadNextPage();
+}
+
+// Fetch + append the next page. `is_dup` comes from the store (whole-store
+// duplicate detection), so highlighting is correct even while paging.
+async function loadNextPage() {
+  if (dataState.loading || dataState.done) return;
+  dataState.loading = true;
+  $('#dataLoading').classList.toggle('hidden', dataState.offset === 0);
+  const { rows, total } = await window.qc.data.list({
+    search: dataState.search, issuesOnly: dataState.issuesOnly, limit: PAGE, offset: dataState.offset
+  });
+  dataState.total = total;
+  dataState.offset += rows.length;
+  if (!rows.length || dataState.offset >= total) dataState.done = true;
+
+  const tbl = $('#dataTable'), empty = $('#dataEmpty');
+  if (dataState.offset === rows.length && !rows.length) {
+    tbl.classList.add('hidden'); empty.classList.remove('hidden');
+    empty.textContent = dataState.search
+      ? `No ${dataState.issuesOnly ? 'issue rows ' : ''}match “${dataState.search}”.`
+      : dataState.issuesOnly ? 'No duplicate or flagged rows. 🎉' : 'No committed rows yet.';
+  } else {
+    empty.classList.add('hidden'); tbl.classList.remove('hidden');
+    appendRows(rows);
+  }
+  dataState.loading = false;
+  $('#dataLoading').classList.add('hidden');
+  updateCount();
+  syncSelectAllHeader();
+  // If the first page didn't fill the scroll area, keep loading so the scroll
+  // handler has room to trigger.
+  const sc = $('#browseScroll');
+  if (!dataState.done && sc.scrollHeight <= sc.clientHeight + 40) setTimeout(loadNextPage, 0);
+}
+
+function appendRows(rows) {
+  const dupCols = new Set(DEDUP_FIELDS);
+  const frag = document.createDocumentFragment();
+  for (const r of rows) {
+    const isDup = !!r.is_dup;
+    const isIssue = !isDup && (r.review_note || (r.issues_json && r.issues_json !== '[]'));
+    const tr = document.createElement('tr');
+    tr.className = isDup ? 'dup-row' : (isIssue ? 'issue-row' : '');
+    tr.dataset.id = r.id;
+    const check = `<td class="chk-col"><input type="checkbox" class="row-check" data-id="${r.id}"${dataState.selected.has(r.id) ? ' checked' : ''}></td>`;
+    const cells = DATA_COLS.map((c) =>
+      `<td${isDup && dupCols.has(c) ? ' class="dup-cell"' : ''}>${esc(r[c])}</td>`).join('');
+    const note = `<td>${r.review_note ? `<span class="rev-badge">${esc(r.review_note)}</span>` : ''}</td>`;
+    tr.innerHTML = check + cells + note;
+    frag.appendChild(tr);
+  }
+  $('#dataTable tbody').appendChild(frag);
+}
+
+function updateCount() {
+  const shownWord = dataState.issuesOnly ? 'issue row(s)' : 'row(s)';
+  const loaded = $('#dataTable tbody').children.length;
+  $('#dataCount').textContent = dataState.total
+    ? (loaded < dataState.total ? `Showing ${loaded} of ${dataState.total} ${shownWord} — scroll for more.` : `${dataState.total} ${shownWord}.`)
+    : '';
+}
+
+// ---- selection + cull ----
+function updateCullBar() {
+  const n = dataState.selected.size;
+  $('#cullBar').classList.toggle('hidden', n === 0);
+  $('#cullCount').textContent = `${n} selected`;
+  $('#cullMsg').textContent = '';
+}
+function syncSelectAllHeader() {
+  const checks = $$('#dataTable .row-check');
+  $('#selectAllHeader').checked = checks.length > 0 && checks.every((c) => c.checked);
+}
+// Delegate row-checkbox clicks (rows are appended incrementally).
+$('#dataTable').addEventListener('change', (e) => {
+  const cb = e.target.closest('.row-check');
+  if (!cb) return;
+  const id = Number(cb.dataset.id);
+  if (cb.checked) dataState.selected.add(id); else dataState.selected.delete(id);
+  updateCullBar(); syncSelectAllHeader();
+});
+// Header checkbox: select/deselect all currently-loaded rows.
+$('#selectAllHeader').addEventListener('change', (e) => {
+  const on = e.target.checked;
+  $$('#dataTable .row-check').forEach((cb) => {
+    cb.checked = on;
+    const id = Number(cb.dataset.id);
+    if (on) dataState.selected.add(id); else dataState.selected.delete(id);
+  });
+  updateCullBar();
+});
+// Select ALL matching rows (across pages), not just the loaded ones.
+$('#cullSelectAll').addEventListener('click', async () => {
+  const ids = await window.qc.data.ids({ search: dataState.search, issuesOnly: dataState.issuesOnly });
+  ids.forEach((id) => dataState.selected.add(id));
+  $$('#dataTable .row-check').forEach((cb) => { cb.checked = dataState.selected.has(Number(cb.dataset.id)); });
+  updateCullBar(); syncSelectAllHeader();
+});
+$('#cullClear').addEventListener('click', () => {
+  dataState.selected.clear();
+  $$('#dataTable .row-check').forEach((cb) => { cb.checked = false; });
+  $('#selectAllHeader').checked = false;
+  updateCullBar();
+});
+$('#cullBtn').addEventListener('click', async () => {
+  const ids = [...dataState.selected];
+  if (!ids.length) return;
+  if (!confirm(`Permanently delete ${ids.length} selected row(s) from the store? This cannot be undone. (Exported .xlsx/.csv files are not affected.)`)) return;
+  $('#cullMsg').textContent = 'Culling…';
+  const removed = await window.qc.data.deleteRows(ids);
+  await loadData();               // refresh stats + reload from the top
+  $('#cullMsg').textContent = `Culled ${removed} row(s).`;
+  setTimeout(() => { $('#cullMsg').textContent = ''; }, 4000);
+});
+
+// Filter controls (debounced search; issues-only toggle) — reset paging.
+$('#dataSearch').addEventListener('input', () => { clearTimeout(browseTimer); browseTimer = setTimeout(resetBrowse, 180); });
+$('#dataSearchClear').addEventListener('click', () => { $('#dataSearch').value = ''; resetBrowse(); });
+$('#issuesOnly').addEventListener('change', resetBrowse);
+// Infinite scroll: load the next page as the user nears the bottom.
+$('#browseScroll').addEventListener('scroll', (e) => {
+  const el = e.target;
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 140) loadNextPage();
+});
+
+// ---- export tab (date-range aware) ----
+async function loadExport() {
+  const st = await window.qc.data.stats();
+  $('#exportStats').innerHTML = `
+    <div class="stat ok"><b>${st.committed}</b>committed rows</div>
+    <div class="stat"><b>${st.files}</b>files imported</div>`;
   updateRange();
 }
 
-// Searchable browse table of committed rows. Debounced so typing stays smooth on
-// a large store; the query runs in SQLite (LIKE across every text column).
-const BROWSE_LIMIT = 500;
-let browseTimer = null;
-async function loadBrowse() {
-  const search = $('#dataSearch').value;
-  const { rows, total, limit } = await window.qc.data.list({ search, limit: BROWSE_LIMIT });
-  const tbl = $('#dataTable'), empty = $('#dataEmpty'), count = $('#dataCount');
-  if (!rows.length) {
-    tbl.classList.add('hidden'); empty.classList.remove('hidden');
-    count.textContent = search ? `No matches for “${search}”.` : 'No committed rows yet.';
-    return;
-  }
-  empty.classList.add('hidden'); tbl.classList.remove('hidden');
-  count.textContent = total > rows.length
-    ? `Showing first ${limit} of ${total} matching row(s)${search ? ' — refine your search to narrow it.' : ''}`
-    : `${total} row(s)${search ? ' matching' : ''}.`;
-  const cols = ['date', 'time', 'shift', 'forge_order', 'press_line', 'part_number', 'heat_code', 'initials', 'notes', 'review_note'];
-  // Flag rows that share a dedup key with another row on screen, so duplicated
-  // data stands out. The shared (key) cells get emphasised too.
-  const dupCols = new Set(DEDUP_FIELDS);
-  const keyOf = (r) => DEDUP_FIELDS.map((k) => String(r[k] ?? '').trim().toLowerCase()).join('|');
-  const keyCount = {};
-  for (const r of rows) { const k = keyOf(r); keyCount[k] = (keyCount[k] || 0) + 1; }
-  tbl.querySelector('tbody').innerHTML = rows.map((r) => {
-    const isDup = keyCount[keyOf(r)] > 1;
-    const cells = cols.map((c) => {
-      if (c === 'review_note') return `<td>${r.review_note ? `<span class="rev-badge">${esc(r.review_note)}</span>` : ''}</td>`;
-      return `<td${isDup && dupCols.has(c) ? ' class="dup-cell"' : ''}>${esc(r[c])}</td>`;
-    }).join('');
-    return `<tr${isDup ? ' class="dup-row"' : ''}>${cells}</tr>`;
-  }).join('');
+// ---- about tab ----
+async function loadAbout() {
+  try {
+    const info = await window.qc.app.info();
+    $('#aboutVersion').textContent = `Version ${info.version}`;
+  } catch { $('#aboutVersion').textContent = 'Version —'; }
 }
-$('#dataSearch').addEventListener('input', () => { clearTimeout(browseTimer); browseTimer = setTimeout(loadBrowse, 180); });
-$('#dataSearchClear').addEventListener('click', () => { $('#dataSearch').value = ''; loadBrowse(); });
+$('#aboutCheckUpdate').addEventListener('click', async () => {
+  $('#aboutUpdateMsg').textContent = 'Checking…';
+  await window.qc.updates.check();
+});
 
 const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (d, n) => { const x = new Date(d); x.setDate(d.getDate() + n); return x; };
@@ -508,7 +638,14 @@ $('#runIntegrity').addEventListener('click', async () => {
 
 $('#checkUpdate').addEventListener('click', async () => { $('#settingsMsg').textContent = 'Checking…'; await window.qc.updates.check(); });
 
-window.qc.updates.on('update:available', (v) => $('#settingsMsg').textContent = `Update ${v} available — downloading…`);
-window.qc.updates.on('update:none', () => $('#settingsMsg').textContent = 'You are up to date.');
-window.qc.updates.on('update:downloaded', () => $('#settingsMsg').textContent = 'Update ready — restart to install.');
-window.qc.updates.on('update:error', (e) => $('#settingsMsg').textContent = 'Update check failed (offline?).');
+// Update status is surfaced on both the Settings and About tabs (either can
+// trigger a check), so route each event to both status lines.
+function updateStatus(msg) {
+  const s = $('#settingsMsg'), a = $('#aboutUpdateMsg');
+  if (s) s.textContent = msg;
+  if (a) a.textContent = msg;
+}
+window.qc.updates.on('update:available', (v) => updateStatus(`Update ${v} available — downloading…`));
+window.qc.updates.on('update:none', () => updateStatus('You are up to date.'));
+window.qc.updates.on('update:downloaded', () => updateStatus('Update ready — restart to install.'));
+window.qc.updates.on('update:error', () => updateStatus('Update check failed (offline?).'));

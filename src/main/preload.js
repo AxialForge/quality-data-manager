@@ -24,8 +24,14 @@ contextBridge.exposeInMainWorld('qc', {
     stats: () => ipcRenderer.invoke('data:stats'),
     countRange: (from, to, includeAllowed) => ipcRenderer.invoke('data:countRange', from, to, includeAllowed),
     list: (query) => ipcRenderer.invoke('data:list', query),
+    ids: (query) => ipcRenderer.invoke('data:ids', query),
+    deleteRows: (ids) => ipcRenderer.invoke('data:deleteRows', ids),
     exportRange: (opts) => ipcRenderer.invoke('export:range', opts),
     clear: () => ipcRenderer.invoke('data:clear')
+  },
+
+  app: {
+    info: () => ipcRenderer.invoke('app:info')
   },
 
   integrity: {
