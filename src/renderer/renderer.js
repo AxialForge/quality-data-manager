@@ -262,12 +262,19 @@ async function loadHeld() {
 // Rejected rows: kept, not deleted — restore or purge (with confirm).
 async function loadRejected() {
   const rej = await window.qc.review.rejected();
-  const wrap = $('#rejectedWrap'), toggle = $('#rejectedToggle'), box = $('#rejectedBox');
+  const wrap = $('#rejectedWrap'), toggle = $('#rejectedToggle'), box = $('#rejectedBox'), purgeAll = $('#purgeAllRejected');
   if (!rej.length) { wrap.classList.add('hidden'); return 0; }
   wrap.classList.remove('hidden');
   const setLabel = () => toggle.textContent = `${box.classList.contains('hidden') ? 'Show' : 'Hide'} rejected (${rej.length})`;
-  setLabel();
-  toggle.onclick = () => { box.classList.toggle('hidden'); setLabel(); };
+  // The bulk purge only shows while the list is open, so it can't be hit blind.
+  const syncPurge = () => purgeAll.classList.toggle('hidden', box.classList.contains('hidden'));
+  setLabel(); syncPurge();
+  toggle.onclick = () => { box.classList.toggle('hidden'); setLabel(); syncPurge(); };
+  purgeAll.onclick = async () => {
+    if (!confirm(`Permanently delete all ${rej.length} rejected row(s)? This cannot be undone.`)) return;
+    await window.qc.data.purge(rej.map((r) => r.id));
+    loadReview();
+  };
   box.innerHTML = rej.map((r) => {
     const cells = [r.date, r.time, r.shift && 'Sh' + r.shift, r.forge_order, r.press_line && 'PL' + r.press_line, r.part_number].filter(Boolean).map(esc).join(' · ');
     return `<div class="rej-row" data-id="${r.id}"><span class="rej-cells">${cells || '(empty row)'}</span>` +
@@ -420,12 +427,12 @@ $('#cullClear').addEventListener('click', () => {
 $('#cullBtn').addEventListener('click', async () => {
   const ids = [...dataState.selected];
   if (!ids.length) return;
-  if (!confirm(`Permanently delete ${ids.length} selected row(s) from the store? This cannot be undone. (Exported .xlsx/.csv files are not affected.)`)) return;
+  if (!confirm(`Cull ${ids.length} selected row(s)? They move to the rejected list in Review, where you can restore them or delete them for good. (Exported .xlsx/.csv files are not affected.)`)) return;
   $('#cullMsg').textContent = 'Culling…';
-  const removed = await window.qc.data.deleteRows(ids);
+  const removed = await window.qc.data.cull(ids);
   await loadData();               // refresh stats + reload from the top
-  $('#cullMsg').textContent = `Culled ${removed} row(s).`;
-  setTimeout(() => { $('#cullMsg').textContent = ''; }, 4000);
+  $('#cullMsg').textContent = `Culled ${removed} row(s) → Review · rejected.`;
+  setTimeout(() => { $('#cullMsg').textContent = ''; }, 5000);
 });
 
 // Filter controls (debounced search; issues-only toggle) — reset paging.

@@ -153,7 +153,6 @@ ipcMain.handle('review:rejectedList', () => store.getRejected());
 ipcMain.handle('review:restore', (_e, id) => { store.setRowStatus(id, 'quarantined'); return true; });
 ipcMain.handle('review:purge', (_e, id) => store.purgeRow(id));
 
-ipcMain.handle('data:years', () => store.years());
 ipcMain.handle('data:stats', () => store.stats());
 ipcMain.handle('data:clear', () => store.clearAll());
 
@@ -177,8 +176,11 @@ function dedupColsFromSettings() {
 ipcMain.handle('data:list', (_e, query) => store.listCommitted({ ...(query || {}), dedupFields: dedupColsFromSettings() }));
 // All committed row ids matching a filter — backs "select all matching" for culling.
 ipcMain.handle('data:ids', (_e, query) => store.committedIds({ ...(query || {}), dedupFields: dedupColsFromSettings() }));
-// Permanently delete the selected committed rows (Data tab "cull").
-ipcMain.handle('data:deleteRows', (_e, ids) => store.deleteRows(ids));
+// Cull selected committed rows (Data tab) — recoverable: they move to the
+// rejected list, restorable or purgeable from Review.
+ipcMain.handle('data:cull', (_e, ids) => store.cullRows(ids));
+// Permanently delete rows (rejected-list purge / "purge all") — irreversible.
+ipcMain.handle('data:purge', (_e, ids) => store.deleteRows(ids));
 
 // App identity for the About tab (offline — just the packaged version/name).
 ipcMain.handle('app:info', () => ({ name: app.getName(), version: app.getVersion() }));

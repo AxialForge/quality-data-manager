@@ -20,12 +20,12 @@ contextBridge.exposeInMainWorld('qc', {
   },
 
   data: {
-    years: () => ipcRenderer.invoke('data:years'),
     stats: () => ipcRenderer.invoke('data:stats'),
     countRange: (from, to, includeAllowed) => ipcRenderer.invoke('data:countRange', from, to, includeAllowed),
     list: (query) => ipcRenderer.invoke('data:list', query),
     ids: (query) => ipcRenderer.invoke('data:ids', query),
-    deleteRows: (ids) => ipcRenderer.invoke('data:deleteRows', ids),
+    cull: (ids) => ipcRenderer.invoke('data:cull', ids),
+    purge: (ids) => ipcRenderer.invoke('data:purge', ids),
     exportRange: (opts) => ipcRenderer.invoke('export:range', opts),
     clear: () => ipcRenderer.invoke('data:clear')
   },

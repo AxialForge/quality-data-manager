@@ -75,11 +75,22 @@ check('different part numbers are NOT duplicates (part# in key)', withPart.rows.
 const withoutPart = store.listCommitted({ dedupFields: ['date', 'time', 'forge_order', 'press_line'] });
 check('same rows ARE duplicates when part# is dropped from the key', withoutPart.rows.every((r) => r.is_dup === 1));
 
-// ---- cull (permanent delete) ----
+// ---- cull (recoverable) then purge (permanent) ----
 const before = store.stats().committed;
-const removed = store.deleteRows(withoutPart.rows.map((r) => r.id));
-check('deleteRows removes the selected rows', removed === 2);
-check('store shrinks by the culled count', store.stats().committed === before - 2);
+const cullIds = withoutPart.rows.map((r) => r.id);
+const culled = store.cullRows(cullIds);
+check('cullRows moves the selected rows out of committed', culled === 2);
+check('culled rows leave the committed set', store.stats().committed === before - 2);
+check('culled rows are recoverable in the rejected list', store.getRejected().length === 2);
+check('cullRows([]) is a safe no-op', store.cullRows([]) === 0);
+
+// A culled row can be restored to the store, or purged for good.
+store.setRowStatus(cullIds[0], 'committed');
+check('a culled row can be restored', store.stats().committed === before - 1);
+
+const removed = store.deleteRows(store.getRejected().map((r) => r.id));
+check('deleteRows permanently removes rejected rows', removed === 1);
+check('purged rows are gone from the store', store.getRejected().length === 0);
 check('deleteRows([]) is a safe no-op', store.deleteRows([]) === 0);
 check('deleteRows ignores bad ids', store.deleteRows(['x', null, NaN]) === 0);
 

@@ -61,6 +61,10 @@ class Store {
       CREATE INDEX IF NOT EXISTS idx_rows_key    ON rows(row_key);
       CREATE INDEX IF NOT EXISTS idx_rows_status ON rows(status);
       CREATE INDEX IF NOT EXISTS idx_rows_date   ON rows(date);
+      -- The browse/export queries all filter status='committed' then ORDER BY
+      -- date, time; this composite lets SQLite serve that filter+sort (and the
+      -- paged OFFSET scan) from the index instead of sorting the whole set.
+      CREATE INDEX IF NOT EXISTS idx_rows_status_date ON rows(status, date, time);
     `);
     // Additive migration for stores created before review_note existed. A row's
     // review disposition ('allowed: duplicate', 'no corrections', 'corrected',
@@ -169,17 +173,6 @@ class Store {
     this.db.prepare(`UPDATE rows SET ${set} WHERE id=@id`).run({ ...fields, id });
   }
 
-  getCommittedByYear(year) {
-    const rows = this.db.prepare(
-      `SELECT * FROM rows WHERE status='committed' AND date LIKE ? ORDER BY date, time`
-    ).all(`${year}-%`);
-    return rows.map((r) => ({
-      Date: r.date, Time: r.time, Shift: r.shift, 'Forge Order': r.forge_order,
-      'Press Line': r.press_line, 'Part Number': r.part_number, 'Heat Code': r.heat_code,
-      Initials: r.initials, Notes: r.notes
-    }));
-  }
-
   // Committed rows whose date falls in [from, to] (inclusive). Either bound may
   // be null/empty for an open end. The date column is TEXT 'YYYY-MM-DD', so
   // lexical comparison is chronological. When `includeAllowed` is false,
@@ -204,12 +197,6 @@ class Store {
     return this.db.prepare(
       `SELECT COUNT(*) n FROM rows WHERE status='committed' AND date >= ? AND date <= ?${allowedClause}`
     ).get(lo, hi).n;
-  }
-
-  years() {
-    return this.db.prepare(
-      `SELECT DISTINCT substr(date,1,4) AS y FROM rows WHERE status='committed' AND y != '' ORDER BY y DESC`
-    ).all().map((r) => r.y);
   }
 
   stats() {
@@ -319,9 +306,26 @@ class Store {
   }
 
   /**
-   * Permanently delete rows by id (the Data tab's "cull selected"). Unlike
-   * reject (which keeps a restorable copy), this removes the rows outright, so
-   * the UI guards it behind an explicit confirmation. Returns the count removed.
+   * Cull committed rows (the Data tab's "cull selected") by moving them to the
+   * `rejected` state instead of deleting them, so a mistaken cull is recoverable
+   * from Review (restore) and only permanently removed via an explicit purge.
+   * Only committed rows are affected. Returns the count culled.
+   */
+  cullRows(ids) {
+    const clean = (Array.isArray(ids) ? ids : []).map(Number).filter((n) => Number.isInteger(n));
+    if (!clean.length) return 0;
+    const stmt = this.db.prepare(`UPDATE rows SET status='rejected' WHERE id=? AND status='committed'`);
+    return this.db.transaction((list) => {
+      let n = 0;
+      for (const id of list) n += stmt.run(id).changes;
+      return n;
+    })(clean);
+  }
+
+  /**
+   * Permanently delete rows by id — the irreversible half of culling. Reached
+   * from the rejected list's purge (single or "purge all"), always behind an
+   * explicit confirmation. Returns the count removed.
    */
   deleteRows(ids) {
     const clean = (Array.isArray(ids) ? ids : []).map(Number).filter((n) => Number.isInteger(n));
