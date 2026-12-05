@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quality Data Manager: consolidate daily QC part-pull sheets</title>
+<meta name="description" content="Quality Data Manager is an offline Windows app that reads daily QC Part Pull spreadsheets, cleans up dates and times, catches duplicates, and keeps everything in one searchable store you can export to Excel or CSV.">
+<link rel="icon" href="images/icon.png">
+<link rel="stylesheet" href="assets/site.css?v=1.3.0">
+</head>
+<body>
+
+<header class="top">
+  <div class="in">
+    <a class="brand" href="./"><img src="images/icon.png" alt="">Quality Data Manager</a>
+    <nav aria-label="Site">
+      <a href="#features">Features</a>
+      <a href="#how" class="opt">How it works</a>
+      <a href="#install">Install</a>
+      <a href="releases.html">Releases</a>
+      <a href="https://github.com/AxialForge/quality-data-manager">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<section class="hero">
+  <div class="in">
+    <div>
+      <h1>A week of QC sheets, cleaned up in one drop.</h1>
+      <p class="lede">Drop a week's (or a month's) daily Quality Part Pull files onto Quality Data Manager. It reads each file's QC Form sheet, fixes messy operator dates and times, checks every row, catches duplicates and keeps everything in one store you can search and export to <code>.xlsx</code> or <code>.csv</code>. It replaces the old part-pull collection macro.</p>
+      <div class="cta">
+        <a class="btn pri" href="https://github.com/AxialForge/quality-data-manager/releases/latest">Download for Windows</a>
+        <a class="btn ghost" href="#install">How to install</a>
+      </div>
+      <p class="meta">Windows 10/11 · fully offline · <a href="releases.html" style="color:#fff">All versions</a></p>
+    </div>
+    <img class="heroicon" src="images/hero-icon.png" alt="Quality Data Manager icon">
+  </div>
+</section>
+
+<section class="band" id="features">
+  <div class="in">
+    <span class="tag">Features</span>
+    <h2>Why it beats the macro</h2>
+    <div class="grid g3">
+<div class="card"><h3>Reads the contents, not the file names</h3><p>Date, time and data come from inside each QC Form sheet. No renaming files, no fragile "resume from the last row".</p></div>
+<div class="card"><h3>Whole folders at once</h3><p>Drop a month or week folder. Files stream in one at a time with a live progress bar, so thousands of files never look frozen.</p></div>
+<div class="card"><h3>Forgiving dates and times</h3><p><code>8:30 am</code>, <code>830</code>, <code>1345</code>, <code>5/1/2026</code>, <code>May 1</code> and Excel serial numbers are all understood. Anything unclear is flagged, never quietly guessed.</p></div>
+<div class="card"><h3>Duplicates you define</h3><p>Two rows are duplicates only when every field you choose matches. Dropping the same file twice is harmless.</p></div>
+<div class="card"><h3>Nothing slips in</h3><p>Invalid, unclear and duplicate rows go to a Review queue. Fix them in place and approve, or set a policy to allow them automatically, tagged so you can see them.</p></div>
+<div class="card"><h3>Search and export</h3><p>Browse every committed row, then export last week, this month, year to date or any range to Excel or CSV.</p></div>
+</div>
+
+  </div>
+</section>
+
+<section class="band alt" id="how">
+  <div class="in">
+    <span class="tag">How it works</span>
+    <h2>The four tabs</h2>
+    <div class="grid g2">
+<div class="card"><h3>Import</h3><p>Drag in files or folders. When it's done you get a summary: committed, held, to review and total.</p></div>
+<div class="card"><h3>Review</h3><p>Flagged rows as editable cards with the actual problem written out. Sort and filter by issue, date, part number or forge order. Approve or reject; rejected rows are kept and can be restored.</p></div>
+<div class="card"><h3>Data</h3><p>Live stats, a searchable browser of committed rows showing how each was cleared, and date-range export with a live count.</p></div>
+<div class="card"><h3>Settings</h3><p>Active year, validation rules, import behaviour, review policy, duplicate-match fields, store folder, a store health check and update check.</p></div>
+</div>
+<h3>What gets checked</h3>
+<div class="scroll">
+<table class="tbl">
+<thead><tr><th>Field</th><th>Rule</th><th>If it fails</th></tr></thead>
+<tbody>
+<tr><td>Date</td><td>Readable, within the active year ±1</td><td>Review</td></tr>
+<tr><td>Time</td><td>Readable, 00:00 to 23:59</td><td>Review</td></tr>
+<tr><td>Shift</td><td>1, 2 or 3</td><td>Review</td></tr>
+<tr><td>Press line</td><td>One of the configured lines</td><td>Review</td></tr>
+<tr><td>Forge order</td><td>5 to 9 digits, optional <code>FO</code></td><td>Warning, still imports</td></tr>
+<tr><td>Part number</td><td>Matches the part number patterns</td><td>Warning, still imports</td></tr>
+<tr><td>Heat code</td><td>3 to 4 letters</td><td>Warning, still imports</td></tr>
+<tr><td>Duplicate</td><td>Every chosen key field matches, or the same file</td><td>Review, or allowed and tagged</td></tr>
+</tbody>
+</table>
+</div>
+<p>Every rule can be changed in Settings.</p>
+
+  </div>
+</section>
+
+<section class="band" id="install">
+  <div class="in">
+    <span class="tag">Install</span>
+    <h2>Install</h2>
+    <div class="grid g2">
+<div>
+<h3>On Windows</h3>
+<ol class="steps">
+  <li>Download <code>quality-data-manager-&lt;version&gt;.exe</code> from the <a href="https://github.com/AxialForge/quality-data-manager/releases/latest">latest release</a>.</li>
+  <li>Run it. Windows may say "Windows protected your PC" because the app isn't code-signed yet: click <strong>More info → Run anyway</strong>.</li>
+  <li>Follow the installer. It adds desktop and Start-menu shortcuts.</li>
+</ol>
+</div>
+<div>
+<h3>Sharing one store</h3>
+<p>Point <strong>Settings → Store folder</strong> at a network folder and whoever runs the import that week writes to the same yearly store. On a network share the database switches to a safer journal mode automatically.</p>
+<div class="note" role="note">
+<strong>Back up your data</strong>
+<p>Copy the <code>qcpull.db</code> file (or your shared store folder) somewhere safe now and then, especially before a big import or a reset.</p>
+</div>
+</div>
+</div>
+
+  </div>
+</section>
+
+<section class="band alt" id="faq">
+  <div class="in">
+    <span class="tag">Questions</span>
+    <h2>Questions</h2>
+    <details><summary>Does it need the internet?</summary><p>No. It's fully offline. The only network call is the update check you start yourself.</p></details>
+<details><summary>Where is my data kept?</summary><p>In a <code>qcpull.db</code> file on this PC, or in your store folder if you set one. Exports are separate copies you make on demand.</p></details>
+<details><summary>It flagged a duplicate that isn't one.</summary><p>Add the field that makes them different (often Heat Code) to <strong>Settings → Duplicate-match fields</strong>.</p></details>
+<details><summary>A row I expected isn't in my export.</summary><p>Check the date range and the <strong>Include allowed duplicates</strong> box, and make sure the row isn't still waiting in Review.</p></details>
+<details><summary>Windows warns the app is unsafe.</summary><p>That's only because it isn't code-signed. Choose <strong>More info → Run anyway</strong>.</p></details>
+
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="in">
+    <span>Quality Data Manager · © 2026 AxialForge</span>
+    <a href="releases.html">Releases</a>
+    <a href="https://github.com/AxialForge/quality-data-manager">Source code</a>
+    <a href="https://github.com/AxialForge/quality-data-manager/blob/main/docs/USER_GUIDE.md">User guide</a>
+    <a href="https://github.com/AxialForge/quality-data-manager/blob/main/CHANGELOG.md">Changelog</a>
+    <a href="https://github.com/AxialForge/quality-data-manager/issues">Report a problem</a>
+    <span class="r">This site uses no cookies, trackers or outside fonts.</span>
+  </div>
+</footer>
+</body>
+</html>
