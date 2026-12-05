@@ -1,17 +1,14 @@
 # Quality Data Manager
 
-Offline Windows desktop app that replaces the `CollectingQualityPartPullInfo` VBA
-macro. Drop a week's worth of daily QC "Quality Part Pull" files (or whole
-month/week folders) onto it; it reads each file's `QC Form` sheet, normalizes
-messy operator dates/times, validates every row, catches duplicates, and
-consolidates everything into a per-year SQLite store you can search and export to
-`.xlsx`/`.csv`.
+<img src="docs/images/icon.png" width="96" align="right" alt="Quality Data Manager icon">
+
+Quality Data Manager is **an offline Windows desktop app that replaces the `CollectingQualityPartPullInfo` VBA macro**. Drop a week's worth of daily QC "Quality Part Pull" files (or whole month/week folders) onto it; it reads each file's `QC Form` sheet, normalizes messy operator dates/times, validates every row, catches duplicates, and consolidates everything into a per-year SQLite store you can search and export to `.xlsx`/`.csv`.
+
+**[Website](https://axialforge.github.io/quality-data-manager/)** · **[Download the latest version](https://github.com/AxialForge/quality-data-manager/releases/latest)** · [Releases](https://github.com/AxialForge/quality-data-manager/releases) · [User manual](docs/USER_GUIDE.md)
 
 Fully offline — the only network call is the manual update check. Built on the
 same Electron stack as jdot-utilities (same window shell, same standard
 auto-updater); SQLite is the source of truth, xlsx/csv are exports.
-
-> **New here?** End-user instructions live in **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)**.
 
 ## Why this beats the macro
 
